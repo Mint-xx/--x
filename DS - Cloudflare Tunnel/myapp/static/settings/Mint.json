@@ -1,0 +1,8 @@
+{
+  "notify_total": true,
+  "notify_community": true,
+  "notify_private": true,
+  "notify_sound": "bell",
+  "notify_type": "both",
+  "dot_color": "#ff4444"
+}

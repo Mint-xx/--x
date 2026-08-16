@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=yes">
+    <title>社区</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        body { background: #f5f7fa; padding-bottom: 80px; }
+        .chat-box { height: 450px; overflow-y: scroll; border: 1px solid #ddd; padding: 15px; border-radius: 12px; background: #ffffff; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .msg-item { padding: 10px 14px; margin-bottom: 10px; background: #f8f9fa; border-radius: 12px; border-left: 4px solid #667eea; }
+        .msg-item strong { color: #333; }
+        .msg-time { font-size: 0.7rem; color: #999; float: right; }
+        .online-badge { background: #28a745; color: white; padding: 4px 14px; border-radius: 20px; font-size: 0.9rem; }
+        .bottom-input { position: fixed; bottom: 0; left: 0; right: 0; background: white; padding: 10px 15px; border-top: 1px solid #ddd; display: flex; gap: 10px; align-items: center; z-index: 1000; }
+        .bottom-input input { flex: 1; border-radius: 30px; padding: 12px 18px; border: 1px solid #ddd; }
+        .bottom-input button { border-radius: 30px; padding: 12px 24px; }
+        .header-bar { display: flex; justify-content: space-between; align-items: center; padding: 15px 0; }
+        .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: white; border-top: 1px solid #e9ecef; padding: 6px 0; display: flex; justify-content: space-around; box-shadow: 0 -4px 10px rgba(0,0,0,0.05); z-index: 999; }
+        .bottom-nav a { color: #6c757d; text-decoration: none; text-align: center; font-size: 0.65rem; flex: 1; padding: 4px 0; position: relative; }
+        .bottom-nav a.active { color: #667eea; }
+        .bottom-nav i { font-size: 1.6rem; display: block; margin-bottom: 2px; }
+        .badge-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background-color: #ff4444; position: absolute; top: -4px; right: -6px; border: 2px solid white; }
+        /* 音乐播放器样式 */
+        #musicPlayer { position: fixed; bottom: 80px; right: 20px; z-index: 9999; }
+        #musicToggle { width: 50px; height: 50px; border-radius: 50%; background: #667eea; color: white; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+        #musicPanel { position: absolute; bottom: 60px; right: 0; background: white; border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,0.15); padding: 15px; width: 280px; display: none; }
+        .music-header { display: flex; justify-content: space-between; align-items: center; }
+        .music-controls { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 10px 0; }
+        .music-controls button { background: none; border: none; font-size: 1.5rem; color: #333; }
+        .music-controls button#loopBtn { font-size: 1.2rem; padding: 0 5px; }
+        .loop-off { color: #999; }
+        .loop-one { color: #007bff; }
+        .loop-all { color: #28a745; }
+        .music-progress { display: flex; align-items: center; gap: 5px; }
+        .music-progress input { flex: 1; }
+        .music-volume { display: flex; align-items: center; gap: 5px; margin-top: 5px; }
+        .music-playlist ul { list-style: none; padding: 0; max-height: 150px; overflow-y: auto; }
+        .music-playlist li { padding: 4px 0; cursor: pointer; border-bottom: 1px solid #eee; }
+        .music-playlist li:hover { background: #f0f0f0; }
+        .music-playlist li.active { background: #e7f0ff; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header-bar">
+            <h3><i class="bi bi-chat-dots text-primary"></i> 社区聊天</h3>
+            <div>
+                <span class="online-badge"><i class="bi bi-person-fill"></i> <span id="onlineCount">0</span> 人在线</span>
+                <a href="{{ url_for('index') }}" class="btn btn-sm btn-outline-secondary ms-2"><i class="bi bi-house"></i> 返回</a>
+            </div>
+        </div>
+        <div id="chatBox" class="chat-box"></div>
+    </div>
+
+    <!-- 输入框 -->
+    <div class="bottom-input">
+        <input type="text" id="msgInput" class="form-control" placeholder="输入消息..." onkeypress="if(event.key=='Enter') sendMessage()">
+        <button class="btn btn-primary" id="sendBtn"><i class="bi bi-send"></i> 发送</button>
+    </div>
+
+    <!-- 底部导航 -->
+    <div class="bottom-nav">
+        <a href="{{ url_for('index') }}"><i class="bi bi-house"></i>主页</a>
+        <a href="{{ url_for('community') }}" class="active"><i class="bi bi-chat"></i>社区<span class="badge-dot" id="communityDot" style="display:none; background:{{ settings.dot_color }};"></span></a>
+        <a href="{{ url_for('users_list') }}"><i class="bi bi-people"></i>用户<span class="badge-dot" id="privateDot" style="display:none; background:{{ settings.dot_color }};"></span></a>
+        <a href="{{ url_for('settings') }}"><i class="bi bi-gear"></i>设置</a>
+    </div>
+
+    <!-- 音乐悬浮窗 -->
+    <div id="musicPlayer">
+        <div id="musicToggle"><i class="bi bi-music-note-beamed"></i></div>
+        <div id="musicPanel">
+            <div class="music-header">
+                <span id="musicTitle">未播放</span>
+                <button id="musicClose"><i class="bi bi-x"></i></button>
+            </div>
+            <div class="music-controls">
+                <button id="prevBtn"><i class="bi bi-skip-backward-fill"></i></button>
+                <button id="playBtn"><i class="bi bi-play-fill"></i></button>
+                <button id="nextBtn"><i class="bi bi-skip-forward-fill"></i></button>
+                <button id="loopBtn" class="loop-off" title="循环模式"><i class="bi bi-arrow-repeat"></i></button>
+            </div>
+            <div class="music-progress">
+                <input type="range" id="progressBar" value="0" step="0.01">
+                <span id="timeDisplay">0:00 / 0:00</span>
+            </div>
+            <div class="music-volume">
+                <i class="bi bi-volume-up"></i>
+                <input type="range" id="volumeControl" min="0" max="1" step="0.01" value="0.8">
+            </div>
+            <div class="music-playlist">
+                <button id="togglePlaylistBtn" class="btn btn-sm btn-outline-secondary"><i class="bi bi-list-ul"></i> 播放列表</button>
+                <ul id="playlistItems" style="display:none;"></ul>
+                <form id="uploadMusicForm" style="margin-top:5px;">
+                    <input type="file" id="musicFileInput" accept=".mp3,.wav,.ogg" style="display:none;">
+                    <button type="button" id="uploadMusicBtn" class="btn btn-sm btn-outline-primary">上传音乐</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // ========== 用户设置 ==========
+        const settings = {{ settings|tojson }};
+
+        // ========== 音乐播放器（与主页完全一致） ==========
+        // 由于代码与 index.html 完全相同，为防止重复，此处引用相同的逻辑。
+        // 但为了独立，我们将完整复制（实际可共用，但此处直接复制确保独立）。
+        // 为避免过长，我们采用函数定义方式，但为保持完整性，我们直接复制 index 中的音乐部分。
+        // 此处为了节省篇幅，我们使用与 index.html 相同的代码，但为了完整，我们复制全部。
+        // 注意：实际项目中可提取为公共 JS，但这里提供独立文件。
+        // 我们直接复制 index.html 中的音乐 JS 部分（包含 loadPlaylist, renderPlaylist 等）。
+        // 下面从 index.html 复制粘贴，为了清晰，我们标出开始和结束。
+        // ===== 音乐播放器代码开始 =====
+        let currentPlaylist = [];
+        let currentIndex = -1;
+        let audio = new Audio();
+        let isPlaying = false;
+        let loopMode = 0;
+
+        function loadPlaylist() {
+            fetch('/api/music_list')
+                .then(res => res.json())
+                .then(data => {
+                    currentPlaylist = data;
+                    renderPlaylist();
+                    if (currentPlaylist.length > 0 && currentIndex === -1) {
+                        currentIndex = 0;
+                        loadTrack(0);
+                    }
+                });
+        }
+
+        function renderPlaylist() {
+            const ul = document.getElementById('playlistItems');
+            if (currentPlaylist.length === 0) {
+                ul.innerHTML = '<li class="text-muted">暂无音乐</li>';
+                return;
+            }
+            ul.innerHTML = currentPlaylist.map((song, idx) => 
+                `<li data-index="${idx}" class="${idx === currentIndex ? 'active' : ''}">${song.name}</li>`
+            ).join('');
+            ul.querySelectorAll('li').forEach(li => {
+                li.addEventListener('click', function() {
+                    const idx = parseInt(this.dataset.index);
+                    if (!isNaN(idx) && idx >= 0 && idx < currentPlaylist.length) {
+                        currentIndex = idx;
+                        loadTrack(currentIndex);
+                        play();
+                    }
+                });
+            });
+        }
+
+        function loadTrack(index) {
+            if (index < 0 || index >= currentPlaylist.length) return;
+            const song = currentPlaylist[index];
+            audio.src = '/static/music/' + song.file;
+            document.getElementById('musicTitle').textContent = song.name;
+            document.querySelectorAll('#playlistItems li').forEach((li, i) => {
+                li.classList.toggle('active', i === index);
+            });
+        }
+
+        function togglePlay() {
+            if (isPlaying) pause(); else play();
+        }
+
+        function play() {
+            if (currentPlaylist.length === 0) return;
+            if (audio.src === '') loadTrack(0);
+            audio.play();
+            isPlaying = true;
+            document.getElementById('playBtn').innerHTML = '<i class="bi bi-pause-fill"></i>';
+        }
+
+        function pause() {
+            audio.pause();
+            isPlaying = false;
+            document.getElementById('playBtn').innerHTML = '<i class="bi bi-play-fill"></i>';
+        }
+
+        function prevTrack() {
+            if (currentPlaylist.length === 0) return;
+            currentIndex = (currentIndex - 1 + currentPlaylist.length) % currentPlaylist.length;
+            loadTrack(currentIndex);
+            play();
+        }
+
+        function nextTrack() {
+            if (currentPlaylist.length === 0) return;
+            if (loopMode === 1) {
+                audio.currentTime = 0;
+                play();
+                return;
+            }
+            currentIndex = (currentIndex + 1) % currentPlaylist.length;
+            loadTrack(currentIndex);
+            play();
+        }
+
+        function toggleLoop() {
+            loopMode = (loopMode + 1) % 3;
+            const btn = document.getElementById('loopBtn');
+            btn.className = '';
+            if (loopMode === 0) {
+                btn.classList.add('loop-off');
+                btn.innerHTML = '<i class="bi bi-arrow-repeat"></i>';
+                btn.title = '不循环';
+            } else if (loopMode === 1) {
+                btn.classList.add('loop-one');
+                btn.innerHTML = '<i class="bi bi-arrow-repeat"></i><sup style="font-size:0.7rem;color:#007bff;">1</sup>';
+                btn.title = '单曲循环';
+            } else {
+                btn.classList.add('loop-all');
+                btn.innerHTML = '<i class="bi bi-arrow-repeat"></i><sup style="font-size:0.7rem;color:#28a745;">∞</sup>';
+                btn.title = '列表循环';
+            }
+        }
+
+        function refreshPlaylist() {
+            loadPlaylist();
+        }
+
+        document.getElementById('playBtn').addEventListener('click', togglePlay);
+        document.getElementById('prevBtn').addEventListener('click', prevTrack);
+        document.getElementById('nextBtn').addEventListener('click', nextTrack);
+        document.getElementById('loopBtn').addEventListener('click', toggleLoop);
+        document.getElementById('progressBar').addEventListener('input', function() {
+            if (audio.duration) {
+                audio.currentTime = (this.value / 100) * audio.duration;
+            }
+        });
+        document.getElementById('volumeControl').addEventListener('input', function() {
+            audio.volume = this.value;
+        });
+        document.getElementById('musicToggle').addEventListener('click', function() {
+            const panel = document.getElementById('musicPanel');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        });
+        document.getElementById('musicClose').addEventListener('click', function() {
+            document.getElementById('musicPanel').style.display = 'none';
+        });
+        document.getElementById('togglePlaylistBtn').addEventListener('click', function() {
+            const list = document.getElementById('playlistItems');
+            list.style.display = list.style.display === 'none' ? 'block' : 'none';
+        });
+
+        document.getElementById('uploadMusicBtn').addEventListener('click', function() {
+            document.getElementById('musicFileInput').click();
+        });
+        document.getElementById('musicFileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const formData = new FormData();
+            formData.append('file', file);
+            fetch('/upload_music', { method: 'POST', body: formData })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        alert('上传成功');
+                        refreshPlaylist();
+                    } else {
+                        alert('上传失败：' + data.msg);
+                    }
+                });
+        });
+
+        audio.addEventListener('timeupdate', function() {
+            const progress = (audio.currentTime / audio.duration) * 100;
+            document.getElementById('progressBar').value = progress || 0;
+            document.getElementById('timeDisplay').textContent = formatTime(audio.currentTime) + ' / ' + formatTime(audio.duration);
+        });
+
+        audio.addEventListener('ended', function() {
+            if (loopMode === 1) {
+                audio.currentTime = 0;
+                play();
+            } else if (loopMode === 2) {
+                nextTrack();
+            } else {
+                pause();
+                audio.currentTime = 0;
+                document.getElementById('progressBar').value = 0;
+                document.getElementById('timeDisplay').textContent = '0:00 / 0:00';
+            }
+        });
+
+        function formatTime(seconds) {
+            if (!seconds || isNaN(seconds)) return '0:00';
+            const m = Math.floor(seconds/60), s = Math.floor(seconds%60);
+            return m + ':' + (s<10?'0':'') + s;
+        }
+
+        loadPlaylist();
+        // ===== 音乐播放器代码结束 =====
+
+        // ========== 社区功能 ==========
+        function sendMessage() {
+            const content = document.getElementById('msgInput').value.trim();
+            if (!content) return;
+            fetch('/api/send_message', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content: content })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    document.getElementById('msgInput').value = '';
+                    loadMessages();
+                    loadOnline();
+                } else {
+                    alert('发送失败：' + data.msg);
+                }
+            })
+            .catch(err => alert('发送失败'));
+        }
+
+        function loadMessages() {
+            const box = document.getElementById('chatBox');
+            const isAtBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 20;
+            fetch('/api/messages')
+                .then(res => res.json())
+                .then(data => {
+                    if (!data || data.length === 0) {
+                        box.innerHTML = '<div class="text-muted text-center">暂无消息</div>';
+                        return;
+                    }
+                    box.innerHTML = data.map(m => 
+                        `<div class="msg-item"><strong>${m.username}</strong> <span class="msg-time">${new Date(m.time).toLocaleString()}</span><br>${m.content}</div>`
+                    ).join('');
+                    if (isAtBottom) {
+                        box.scrollTop = box.scrollHeight;
+                    }
+                });
+        }
+
+        function loadOnline() {
+            fetch('/api/online_users')
+                .then(res => res.json())
+                .then(data => {
+                    document.getElementById('onlineCount').textContent = data.count || 0;
+                });
+        }
+
+        document.getElementById('sendBtn').addEventListener('click', sendMessage);
+        setInterval(() => { loadMessages(); loadOnline(); }, 3000);
+        loadMessages();
+        loadOnline();
+
+        // ========== 通知功能 ==========
+        function playNotificationSound() {
+            try {
+                const audio = new Audio('/static/sounds/default.mp3');
+                audio.play().catch(err => console.log('声音播放失败:', err));
+            } catch(e) { console.log('声音播放出错:', e); }
+        }
+
+        function sendSystemNotification(title, body) {
+            if (Notification.permission === 'granted') {
+                new Notification(title, { body: body, icon: '/static/favicon.ico' });
+            } else if (Notification.permission !== 'denied') {
+                Notification.requestPermission().then(perm => {
+                    if (perm === 'granted') new Notification(title, { body: body });
+                });
+            }
+        }
+
+        function checkNotifications() {
+            fetch('/api/community_new_count')
+                .then(res => res.json())
+                .then(data => {
+                    const dot = document.getElementById('communityDot');
+                    if (data.count > 0 && settings.notify_community && settings.notify_total) {
+                        dot.style.display = 'inline-block';
+                        if (!dot.dataset.active) {
+                            dot.dataset.active = 'true';
+                            if (settings.notify_type !== 'dot') playNotificationSound();
+                            if (settings.notify_type !== 'sound') sendSystemNotification('社区新消息', '您有 ' + data.count + ' 条未读社区消息');
+                        }
+                    } else {
+                        dot.style.display = 'none';
+                        dot.dataset.active = 'false';
+                    }
+                });
+            fetch('/api/private_unread_count')
+                .then(res => res.json())
+                .then(data => {
+                    const dot = document.getElementById('privateDot');
+                    if (data.count > 0 && settings.notify_private && settings.notify_total) {
+                        dot.style.display = 'inline-block';
+                        if (!dot.dataset.active) {
+                            dot.dataset.active = 'true';
+                            if (settings.notify_type !== 'dot') playNotificationSound();
+                            if (settings.notify_type !== 'sound') sendSystemNotification('私信新消息', '您有 ' + data.count + ' 条未读私信');
+                        }
+                    } else {
+                        dot.style.display = 'none';
+                        dot.dataset.active = 'false';
+                    }
+                });
+        }
+
+        checkNotifications();
+        setInterval(checkNotifications, 5000);
+    </script>
+</body>
+</html>

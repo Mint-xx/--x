@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=yes">
+    <title>注册</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); height: 100vh; display: flex; align-items: center; justify-content: center; margin: 0; }
+        .card { border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.2); padding: 30px; max-width: 400px; width: 100%; background: white; }
+        .btn-success { background: #f5576c; border: none; }
+        .btn-success:hover { background: #d94a5f; }
+        a { color: #f5576c; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h3 class="text-center mb-4">注册新账号</h3>
+        {% if error %}
+        <div class="alert alert-danger">{{ error }}</div>
+        {% endif %}
+        <form method="post">
+            <div class="mb-3">
+                <input type="text" name="username" class="form-control" placeholder="用户名" required>
+            </div>
+            <div class="mb-3">
+                <input type="password" name="password" class="form-control" placeholder="密码" required>
+            </div>
+            <div class="mb-3">
+                <select name="gender" class="form-select">
+                    <option value="保密">保密</option>
+                    <option value="男">男</option>
+                    <option value="女">女</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-success w-100">注册</button>
+        </form>
+        <div class="mt-3 text-center">
+            <a href="{{ url_for('login') }}">已有账号？去登录</a>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
